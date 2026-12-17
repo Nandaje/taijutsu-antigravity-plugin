@@ -295,7 +295,8 @@ def taijutsu_action(action: str, arguments: dict[str, Any] | None = None) -> dic
     Supported actions:
     - set_workspace: {"path": "<dir>", "create": false}
     - init_folders: {}
-    - update_settings: {partial settings, activeWaveId, newWave, wavePaused, credits}
+    - update_settings: {partial settings, activeWaveId, newWave, wavePaused, credits, modelCatalog}
+    - update_models: {"imageModels": [...], "videoModels": [...], "providers": {...}}
     - update_clip: {"stem": "<stem>", ...clip_meta fields}
     - update_cast: {"action": "upsert"|"delete"|"backup_pivot"|"update_scale", ...}
     - put_url_cache: {"filename": "...", "url": "...", "elementId": "..."}
@@ -317,7 +318,11 @@ def taijutsu_action(action: str, arguments: dict[str, Any] | None = None) -> dic
         return {"ok": True, "folders": folders}
     if act == "update_settings":
         snap = state.update_settings(args)
-        return {"ok": True, "settings": snap["settings"], "activeWaveId": snap["activeWaveId"], "wavePaused": snap["wavePaused"]}
+        return {"ok": True, "settings": snap["settings"], "activeWaveId": snap["activeWaveId"], "wavePaused": snap["wavePaused"], "modelCatalog": snap.get("modelCatalog", {})}
+    if act == "update_models":
+        snap = state.update_models(args)
+        mc = snap.get("modelCatalog", {})
+        return {"ok": True, "imageCount": len(mc.get("imageModels") or []), "videoCount": len(mc.get("videoModels") or []), "modelCatalog": mc}
     if act == "update_clip":
         stem = str(args.pop("stem"))
         clip_obj = state.update_clip(stem, args, notify=True)

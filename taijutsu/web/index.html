@@ -1258,14 +1258,14 @@
       { id: 6, icon: 'verified', title: 'QC & Deliver', short: 'Compare & Ledger', advice: 'Step 6: Verify lip-sync & motion with synchronized dual-video Before/After wipe and export the Credit Ledger.' }
     ];
 
-    const imageModels = [
+    const DEFAULT_IMAGE_MODELS = [
       { id: 'nano-banana', name: 'Nano Banana (Built-in)', provider: 'image-generator', status: 'Connected', tags: ['Max 3 Refs', 'Fast Parallel'] },
       { id: 'hf-nb3', name: 'Higgsfield nano_banana_3', provider: 'higgsfield.cmd', status: 'CLI Ready', tags: ['Auto-Fallback', 'Multi-Ref'] },
       { id: 'hf-gpt26', name: 'Higgsfield GPT Image 2.6', provider: 'higgsfield.cmd', status: 'CLI Ready', tags: ['High Detail'] },
       { id: 'kling-i2i', name: 'Kling Image-to-Image', provider: 'kling-ai MCP', status: 'Connected', tags: ['Same Billing'] }
     ];
 
-    const videoModels = [
+    const DEFAULT_VIDEO_MODELS = [
       { id: 'kling-video-v4_0', name: 'Kling 4.0 Omni-Ref', provider: 'kling-ai MCP', status: 'Connected', crPerSec: 7, tags: ['3–30s', 'Original Audio', 'Elements', '10 Refs'] },
       { id: 'kling-video-v4_0_flash', name: 'Kling 4.0 Flash', provider: 'kling-ai MCP', status: 'Connected', crPerSec: 4.5, tags: ['Faster', 'Lower Credits', 'Elements'] },
       { id: 'kling-video-v4_5_preview', name: 'Kling 4.5 Preview', provider: 'kling-ai MCP', status: 'Connected', crPerSec: 8, tags: ['3–45s', '1080p', 'First/Last Frame'] },
@@ -1273,6 +1273,10 @@
       { id: 'hf-seedance25', name: 'Higgsfield Seedance 2.5', provider: 'higgsfield.cmd', status: 'CLI Ready', crPerSec: 6, tags: ['V2V Restyle'] },
       { id: 'flow-veo', name: 'Google Flow (Veo)', provider: 'flow MCP', status: 'Connected', crPerSec: 6, tags: ['Ref-Guided'] }
     ];
+
+    let imageModels = [...DEFAULT_IMAGE_MODELS];
+    let videoModels = [...DEFAULT_VIDEO_MODELS];
+    let lastModelCatalogKey = '';
 
     const RESOLUTION_META = {
       '720p':  { label: '720p', proxy: 'proxy_720p.mp4', dims: '1280×720' },
@@ -1410,9 +1414,33 @@
       } catch (_) {}
     }
 
+    let _diskCatalogTried = false;
+    function syncModelCatalogFromState(st) {
+      const mc = st?.modelCatalog || {};
+      if (!mc.imageModels && !_diskCatalogTried) {
+        _diskCatalogTried = true;
+        fetch('/api/media?path=WORK/_taijutsu_state.json', { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null)
+          .then(disk => { if (disk?.modelCatalog) syncModelCatalogFromState({ modelCatalog: disk.modelCatalog }); })
+          .catch(() => {});
+      }
+      const nextImg = Array.isArray(mc.imageModels) && mc.imageModels.length ? mc.imageModels : DEFAULT_IMAGE_MODELS;
+      const nextVid = Array.isArray(mc.videoModels) && mc.videoModels.length ? mc.videoModels : DEFAULT_VIDEO_MODELS;
+      const key = `${nextImg.map(m => m.id).join(',')}|${nextVid.map(m => m.id).join(',')}`;
+      if (key !== lastModelCatalogKey) {
+        imageModels = nextImg;
+        videoModels = nextVid;
+        lastModelCatalogKey = key;
+        populateModelSelects(true);
+        const modal = document.getElementById('settingsModal');
+        if (modal && !modal.classList.contains('hidden')) renderModelsModal();
+      }
+    }
+
     function applyState(nextState) {
       if (!nextState) return;
       state = nextState;
+      syncModelCatalogFromState(state);
       const clips = state.clips || [];
       if (!selectedClipStem || !clips.some(c => c.stem === selectedClipStem)) {
         selectedClipStem = clips[0]?.stem || '';
@@ -1430,18 +1458,25 @@
     }
 
     // ==================== HEADER, WAVE SWITCHER & STEPPER ====================
-    function populateModelSelects() {
+    function populateModelSelects(force = false) {
+      const s = state?.settings || {};
       const s1P = document.getElementById('s1ImgPrimary');
       const s1F = document.getElementById('s1ImgFallback');
       const s1V = document.getElementById('s1VidModel');
-      if (s1P && !s1P.options.length) {
-        s1P.innerHTML = imageModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+      if (s1P && (force || !s1P.options.length)) {
+        const prev = s1P.value || s.imagePrimary || 'nano-banana';
+        s1P.innerHTML = imageModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.provider)})</option>`).join('');
+        s1P.value = prev;
       }
-      if (s1F && !s1F.options.length) {
-        s1F.innerHTML = imageModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') + '<option value="none">None</option>';
+      if (s1F && (force || !s1F.options.length)) {
+        const prev = s1F.value || s.imageFallback || 'hf-nb3';
+        s1F.innerHTML = imageModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.provider)})</option>`).join('') + '<option value="none">None</option>';
+        s1F.value = prev;
       }
-      if (s1V && !s1V.options.length) {
-        s1V.innerHTML = videoModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+      if (s1V && (force || !s1V.options.length)) {
+        const prev = s1V.value || s.videoModel || 'kling-video-v4_0';
+        s1V.innerHTML = videoModels.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.provider)})</option>`).join('');
+        s1V.value = prev;
       }
     }
 
@@ -1681,8 +1716,10 @@
       }
       try {
         await fetchState(true);
+        populateModelSelects(true);
         renderModelsModal();
-        showToast(`Workspace & models refreshed (${imageModels.length} image + ${videoModels.length} video engines ready).`);
+        const prompt = `[Taijutsu Refresh Models]\nWorkspace: ${state?.workspace || ''}\nTask: Query kling-ai_kling-ai (who_am_i), flow (flow_status / flow_generate schema), and higgsfield.cmd (model list --image --json & --video --json), then save the full merged model list into WORK/_taijutsu_state.json via taijutsu_action(action="update_models") so the UI dropdowns and Model Picker show every available model from all three providers.`;
+        sendToAntigravity(prompt, `Workspace refreshed (${imageModels.length} image + ${videoModels.length} video) — dispatched live provider scan to Antigravity!`);
       } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = origHtml; flashFeedback(btn, 'success'); }
       }

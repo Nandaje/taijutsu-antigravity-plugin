@@ -216,6 +216,7 @@ class TaijutsuState:
                 "assetMeta": raw.get("assetMeta") if isinstance(raw.get("assetMeta"), dict) else {},
                 "landscapeMeta": raw.get("landscapeMeta") if isinstance(raw.get("landscapeMeta"), dict) else {},
                 "scaleMeta": raw.get("scaleMeta") if isinstance(raw.get("scaleMeta"), dict) else {},
+                "modelCatalog": raw.get("modelCatalog") if isinstance(raw.get("modelCatalog"), dict) else {},
                 "updatedAt": raw.get("updatedAt") or _now_iso(),
             }
 
@@ -322,10 +323,26 @@ class TaijutsuState:
                     if k in c_patch:
                         self._master["credits"][k] = c_patch[k]
 
+            if isinstance(patch.get("modelCatalog"), dict):
+                mc = patch["modelCatalog"]
+                cat = dict(self._master.get("modelCatalog") or {})
+                if isinstance(mc.get("imageModels"), list):
+                    cat["imageModels"] = mc["imageModels"]
+                if isinstance(mc.get("videoModels"), list):
+                    cat["videoModels"] = mc["videoModels"]
+                if isinstance(mc.get("providers"), dict):
+                    cat["providers"] = mc["providers"]
+                cat["updatedAt"] = _now_iso()
+                self._master["modelCatalog"] = cat
+
             self._save_master()
             snap = self.snapshot(refresh=False)
         self.notify("state", snap)
         return snap
+
+    def update_models(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Persist merged live model catalog (imageModels & videoModels) into WORK/_taijutsu_state.json."""
+        return self.update_settings({"modelCatalog": payload})
 
     # ── URL TTL Cache (4 hours) ─────────────────────────────────────────────
 
@@ -872,6 +889,7 @@ class TaijutsuState:
                 "blockedQueue": blocked_queue,
                 "summary": summary,
                 "gpu": dict(self._gpu_info),
+                "modelCatalog": json.loads(json.dumps(self._master.get("modelCatalog") or {})),
             }
 
     # ── Report Exporters (Markdown / CSV / Self-Contained HTML) ─────────────
