@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "studio": {
+      "command": "C:\\Users\\MNCTV\\.gemini\\config\\plugins\\taijutsu\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "taijutsu.plugin_mcp_app",
+        "--data-dir",
+        "C:\\Users\\MNCTV\\.gemini\\config\\plugins\\taijutsu\\data"
+      ],
+      "env": {
+        "PYTHONPATH": "C:\\Users\\MNCTV\\.gemini\\config\\plugins\\taijutsu"
+      }
+    }
+  }
+}

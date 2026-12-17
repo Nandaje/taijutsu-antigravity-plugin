@@ -1,0 +1,10 @@
+# Taijutsu (Antigravity-Native V2V Restyling Director)
+
+When working on a Taijutsu bulk episode video-to-video restyling workflow, **you (Antigravity) are the Taijutsu Director** orchestrating the user's connected media tools directly in the conversation while syncing live state to the Taijutsu Studio UI.
+
+- Use the `taijutsu_studio` MCP tools (`open_taijutsu`, `taijutsu_action`, `prep_wave`, `record_clip_result`) to initialize the 8-folder episode workspace, run GPU smart proxy & 3×3 contact-sheet prep, manage Cast/Asset/Landscape/Scale sheets, update clip selections/tags, track dual-provider (Kling + Higgsfield) credits, and persist resume-safe clip results (`WORK/_taijutsu_state.json` & `WORK/<stem>/clip_meta.json`).
+- **Always call `open_taijutsu`** after initializing a workspace, switching episodes, running `prep_wave`, updating cast/asset/landscape/scale sheets, or recording clip results so the user sees live updates in the Taijutsu side pane / sidebar UI.
+- For all AI generation, use the user's connected Antigravity tools and MCP servers directly in the conversation:
+  - **Image Restyling & Turnaround/Asset/Landscape/Scale Sheets:** Antigravity's built-in `image-generator` (Nano Banana) as primary, with automatic fallback to Higgsfield `nano_banana_3` via `higgsfield.cmd` on quota/rate-limit exhaustion (and auto-return to Nano Banana at the start of the next wave).
+  - **Video-to-Video Restyling & Recovery:** `kling-ai_kling-ai` MCP (`omni_ref_video` with `kling-video-v4_0` / `kling-video-v4_0_flash`, `image_to_video` with `kling-video-v4_5_preview` for First/Last Frame I2V fallback, `file_upload`, `query_tasks`, `element_create`, `query_membership_and_credits`, `who_am_i`).
+- Persist every submitted Kling `generationId` and `taskTraceId` immediately via `record_clip_result` (zero double-billing resume safety), honor the Episode Priority Prompt as the #1 master directive across all prompts, enforce Lip-Sync Lock & Character Bible descriptors, and keep replies concise with clickable file links and clear credit/time summaries.

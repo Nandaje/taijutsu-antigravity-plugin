@@ -1,0 +1,12 @@
+{
+  "name": "taijutsu",
+  "displayName": "Taijutsu",
+  "version": "1.0.0",
+  "description": "Bulk episode video-to-video restyling studio inside Antigravity: manage 8-folder workspaces, cast/asset/landscape/scale sheets, GPU proxy prep, contact-sheet frame picking, streamed Nano Banana + Higgsfield + Kling Omni-Ref renders, and synced Before/After QC.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open Taijutsu and initialize the workspace folders for this episode",
+    "Auto-scan my episode in Taijutsu for missing character, asset, and scale sheets",
+    "Run the next wave in Taijutsu with Nano Banana and Kling 4.0 Omni-Ref"
+  ]
+}
