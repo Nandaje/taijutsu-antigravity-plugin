@@ -206,6 +206,10 @@ def prep_wave(
             clip_entries = clip_entries[:10]
         elif wave_size == "next25":
             clip_entries = clip_entries[:25]
+        elif (isinstance(wave_size, (int, float)) and not isinstance(wave_size, bool)) or (isinstance(wave_size, str) and wave_size.isdigit()):
+            n = int(wave_size)
+            if n > 0:
+                clip_entries = clip_entries[:n]
 
     raw_paths = [raw_dir / c["filename"] for c in clip_entries if (raw_dir / c["filename"]).is_file()]
     work_dir = state.workspace / "WORK"

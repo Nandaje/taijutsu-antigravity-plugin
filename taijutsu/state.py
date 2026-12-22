@@ -36,7 +36,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "episodePriorityPrompt": "",
     "resolution": "1080p",
     "aspectRatio": "16:9",
-    "waveSize": "next25",
+    "waveSize": 25,
     "swarmWorkers": 3,
     "maxConcurrentKling": 4,
     "framesPerClip": 3,
@@ -45,13 +45,50 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "resumeSafe": True,
     "gpuProxy": True,
     "autoReturnNanoBanana": True,
-    "styledFrameGate": "auto",
+    "styledFrameGate": False,
     "autoUpdateScale": True,
-    "imagePrimary": "nano_banana",
-    "imageFallback": "higgsfield_nano_banana_3",
+    "imagePrimary": "nano-banana",
+    "imageFallback": "hf-nb3",
     "videoModel": "kling-video-v4_0",
     "i2vFallbackModel": "kling-video-v4_5_preview",
 }
+
+_LEGACY_MODEL_IDS = {
+    "nano_banana": "nano-banana",
+    "higgsfield_nano_banana_3": "hf-nb3",
+}
+
+
+def _normalize_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    # Normalize waveSize
+    ws = settings.get("waveSize", 25)
+    if ws == "first10":
+        settings["waveSize"] = 10
+    elif ws == "next25":
+        settings["waveSize"] = 25
+    elif ws == "all":
+        settings["waveSize"] = "all"
+    elif isinstance(ws, (int, float)) and not isinstance(ws, bool) and int(ws) > 0:
+        settings["waveSize"] = int(ws)
+    elif isinstance(ws, str) and ws.strip().isdigit() and int(ws.strip()) > 0:
+        settings["waveSize"] = int(ws.strip())
+    else:
+        settings["waveSize"] = 25
+
+    # Normalize styledFrameGate
+    gate = settings.get("styledFrameGate", False)
+    if isinstance(gate, str):
+        settings["styledFrameGate"] = gate.strip().lower() in ("review", "manual", "true", "1", "on")
+    else:
+        settings["styledFrameGate"] = bool(gate)
+
+    # Normalize legacy image model IDs
+    for k in ("imagePrimary", "imageFallback"):
+        val = settings.get(k)
+        if val in _LEGACY_MODEL_IDS:
+            settings[k] = _LEGACY_MODEL_IDS[val]
+
+    return settings
 
 
 def _now_iso() -> str:
@@ -192,6 +229,7 @@ class TaijutsuState:
             settings = dict(DEFAULT_SETTINGS)
             if isinstance(raw.get("settings"), dict):
                 settings.update(raw["settings"])
+            _normalize_settings(settings)
             credits = _default_credits()
             if isinstance(raw.get("credits"), dict):
                 for k in ("kling", "higgsfield"):
@@ -269,6 +307,7 @@ class TaijutsuState:
             for key in DEFAULT_SETTINGS:
                 if key in patch:
                     settings[key] = patch[key]
+            _normalize_settings(settings)
             # Clamp framesPerClip to 3..9
             try:
                 settings["framesPerClip"] = max(3, min(9, int(settings.get("framesPerClip", 3))))

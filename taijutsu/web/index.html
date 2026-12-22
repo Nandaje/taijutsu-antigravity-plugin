@@ -408,7 +408,9 @@
         <div class="grid grid-cols-2 gap-2">
           <div class="space-y-1">
             <label for="waveSizeSelect" class="text-[#9CA3AF] block">Batch Wave Size</label>
-            <select id="waveSizeSelect" onchange="updateSetting('waveSize', this.value === 'all' ? 'all' : Number(this.value))" data-tip="Slice large 200+ video episodes into safe waves (e.g. First 10 test, then Next 25)" class="studio-input h-8 w-full px-2">
+            <select id="waveSizeSelect" onchange="updateSetting('waveSize', this.value === 'all' ? 'all' : Number(this.value))" data-tip="Slice large 200+ video episodes into safe waves (1 clip test, 5 mini test, 10 test, 25 wave, or all)" class="studio-input h-8 w-full px-2">
+              <option value="1">1 Clip (Quick Test)</option>
+              <option value="5">First 5 (Mini Test)</option>
               <option value="10">First 10 (Test)</option>
               <option value="25">Next 25 (Wave)</option>
               <option value="all">All Pending</option>
@@ -1639,7 +1641,8 @@
       setVal('s1VidModel', s.videoModel || 'kling-video-v4_0');
       setVal('batchResSelect', s.resolution || '720p');
       setVal('aspectRatioSelect', s.aspectRatio || '16:9');
-      setVal('waveSizeSelect', s.waveSize === 'all' ? 'all' : String(s.waveSize || 25));
+      const wsVal = normalizeWaveSize(s.waveSize);
+      setVal('waveSizeSelect', wsVal === 'all' ? 'all' : String(wsVal));
       setVal('swarmWorkersSelect', String(s.swarmWorkers || 3));
       setVal('concInput', String(s.maxConcurrentKling || 4));
       const cv = document.getElementById('concVal'); if (cv) cv.textContent = String(s.maxConcurrentKling || 4);
@@ -2530,10 +2533,21 @@
       renderStream();
     }
 
+    function normalizeWaveSize(v) {
+      if (v === 'all') return 'all';
+      if (v === 'first10') return 10;
+      if (v === 'next25') return 25;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 25;
+    }
+    function isReviewGateOn(v) {
+      return typeof v === 'string' ? ['review', 'manual', 'true', '1', 'on'].includes(v.trim().toLowerCase()) : Boolean(v);
+    }
+
     function renderStream() {
       if (!state) return;
       const s = state.settings || {};
-      const gateOn = Boolean(s.styledFrameGate);
+      const gateOn = isReviewGateOn(s.styledFrameGate);
       const aBtn = document.getElementById('modeAutoBtn');
       const rBtn = document.getElementById('modeReviewBtn');
       if (aBtn && rBtn) {
@@ -2542,7 +2556,8 @@
       }
 
       const activeWave = (state.waves || []).find(w => w.id === state.activeWaveId);
-      const waveLbl = s.waveSize === 'all' ? 'All Pending' : (Number(s.waveSize) === 10 ? 'First 10' : `Next ${s.waveSize || 25}`);
+      const wSize = normalizeWaveSize(s.waveSize);
+      const waveLbl = wSize === 'all' ? 'All Pending' : (wSize === 1 ? '1 Clip' : (wSize === 5 ? 'First 5' : (wSize === 10 ? 'First 10' : `Next ${wSize}`)));
       const swb = document.getElementById('streamWaveBadge');
       if (swb) swb.textContent = `${activeWave?.name || 'Wave 1'} · ${waveLbl} · ${s.swarmWorkers || 3} Workers${state.wavePaused ? ' · PAUSED' : ''}`;
 
@@ -2672,7 +2687,9 @@
       const s = state?.settings || {};
       const activeWave = (state?.waves || []).find(w => w.id === state?.activeWaveId);
       const pending = (state?.clips || []).filter(c => !isClipDone(c));
-      const prompt = `[Taijutsu Run Wave]\n${priorityHeader()}\nActive Wave: ${activeWave?.name || 'Wave 1'} | Wave Size: ${s.waveSize || 25} | Swarm Workers: ${s.swarmWorkers || 3} | Max Concurrent Kling: ${s.maxConcurrentKling || 4}\nStream Mode: ${s.styledFrameGate ? 'Review Styled First (pause after Nano Banana)' : 'Auto-Stream (direct to Kling)'}\nPending Clips (${pending.length}): ${pending.slice(0, 15).map(c => c.filename).join(', ')}${pending.length > 15 ? ' ...' : ''}\nTask: Poll any existing SUBMITTED generationIds first (zero double-billing), then run the Taijutsu streaming pipeline for this wave, calling record_clip_result after each stage so the live UI updates in real time.`;
+      const wSize = normalizeWaveSize(s.waveSize);
+      const waveClips = wSize === 'all' ? pending : pending.slice(0, wSize);
+      const prompt = `[Taijutsu Run Wave]\n${priorityHeader()}\nActive Wave: ${activeWave?.name || 'Wave 1'} | Wave Size: ${wSize} | Swarm Workers: ${s.swarmWorkers || 3} | Max Concurrent Kling: ${s.maxConcurrentKling || 4}\nStream Mode: ${isReviewGateOn(s.styledFrameGate) ? 'Review Styled First (pause after Nano Banana)' : 'Auto-Stream (direct to Kling)'}\nWave Clips (${waveClips.length} of ${pending.length} pending): ${waveClips.slice(0, 15).map(c => c.filename).join(', ')}${waveClips.length > 15 ? ' ...' : ''}\nTask: Poll any existing SUBMITTED generationIds first (zero double-billing), then run the Taijutsu streaming pipeline for this wave, calling record_clip_result after each stage so the live UI updates in real time.`;
       sendToAntigravity(prompt, 'Dispatched Run Wave to Antigravity!');
     }
 
